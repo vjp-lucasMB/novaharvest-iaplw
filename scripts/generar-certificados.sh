@@ -18,7 +18,7 @@ CONFIG="nginx/certs/novaharvest-openssl.cnf"
 rm -f "$CERT" "$KEY"
 
 # Configuración temporal de OpenSSL.
-cat > "$CONFIG" <<'CONFIG'
+cat > "$CONFIG" <<'EOF'
 [req]
 prompt = no
 default_bits = 2048
@@ -36,12 +36,12 @@ subjectAltName = @alt_names
 DNS.1 = novaharvest.test
 DNS.2 = blog.novaharvest.test
 DNS.3 = localhost
-CONFIG
+EOF
 
 # Elimina el archivo temporal al terminar.
 trap 'rm -f "$CONFIG"' EXIT
 
-# Genera el certificado autofirmado con validez de 400 días.
+# Genera el certificado autofirmado durante 400 días.
 openssl req -x509 -nodes -days 400 -newkey rsa:2048 \
     -keyout "$KEY" \
     -out "$CERT" \
