@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# Detiene el script cuando se produce un error.
+# Detiene el script si se produce algún error.
 set -e
 
-# Accede a la raíz del repositorio.
+# Accede a la raíz del proyecto.
 cd "$(dirname "$0")/.."
 
-# Comprueba que existe el fichero de variables.
+# Comprueba que existe el fichero .env.
 if [ ! -f .env ]; then
     echo "Error: falta el fichero .env"
     exit 1
@@ -14,10 +14,10 @@ fi
 
 # Carga las variables de entorno.
 set -a
-. ./.env
+source ./.env
 set +a
 
-# Comprueba que están definidas las variables necesarias.
+# Comprueba las variables necesarias.
 : "${WP_URL:?Falta WP_URL}"
 : "${WP_TITLE:?Falta WP_TITLE}"
 : "${WP_ADMIN_USER:?Falta WP_ADMIN_USER}"
@@ -25,7 +25,7 @@ set +a
 : "${WP_ADMIN_EMAIL:?Falta WP_ADMIN_EMAIL}"
 : "${WP_REVISOR_PASS:?Falta WP_REVISOR_PASS}"
 
-# Función para ejecutar WP-CLI mediante Docker Compose.
+# Función para ejecutar WP-CLI.
 wp() {
     docker compose run --rm -T wpcli wp "$@"
 }
@@ -33,11 +33,11 @@ wp() {
 # Comprueba si WordPress ya está instalado.
 INSTALACION_NUEVA=0
 
-if ! wp core is-installed >/dev/null 2>&1; then
+if ! wp core is-installed; then
 
     echo "Instalando WordPress..."
 
-    # Instala WordPress con los datos del fichero .env.
+    # Instala WordPress con los valores de .env.
     wp core install \
         --url="$WP_URL" \
         --title="$WP_TITLE" \
@@ -49,7 +49,7 @@ if ! wp core is-installed >/dev/null 2>&1; then
     INSTALACION_NUEVA=1
 fi
 
-# Configura siempre el idioma español.
+# Configura el idioma español.
 wp language core install es_ES --activate
 
 # Configura la zona horaria.
@@ -61,7 +61,7 @@ wp option update date_format 'j \d\e F \d\e Y'
 # Configura el formato de hora.
 wp option update time_format 'H:i'
 
-# La semana comienza el lunes.
+# Configura el inicio de semana en lunes.
 wp option update start_of_week 1
 
 # Configura el título y la descripción.
@@ -71,20 +71,20 @@ wp option update blogdescription 'Excedentes del Valle del Jerte, sin desperdici
 # Configura los enlaces permanentes.
 wp rewrite structure '/%postname%/'
 
-# Oculta el sitio a los motores de búsqueda durante el desarrollo.
+# Desactiva la indexación en buscadores.
 wp option update blog_public 0
 
-# Configura la moderación manual de comentarios.
+# Activa la moderación manual de comentarios.
 wp option update comment_moderation 1
 
-# Desactiva los pingbacks y trackbacks en los dos sentidos.
+# Desactiva pingbacks y trackbacks.
 wp option update default_pingback_flag 0
 wp option update default_ping_status closed
 
 # Cierra el registro de usuarios.
 wp option update users_can_register 0
 
-# Muestra siete entradas por página.
+# Configura siete entradas por página.
 wp option update posts_per_page 7
 
 # Activa el tema solicitado.
@@ -97,16 +97,17 @@ for tema in $(wp theme list --field=name); do
     fi
 done
 
-# Elimina los plugins que no se utilizan.
+# Elimina Akismet si está instalado.
 if wp plugin is-installed akismet; then
     wp plugin delete akismet
 fi
 
+# Elimina Hello Dolly si está instalado.
 if wp plugin is-installed hello; then
     wp plugin delete hello
 fi
 
-# Crea el contenido solamente durante la primera instalación.
+# Crea el contenido solamente durante la instalación inicial.
 if [ "$INSTALACION_NUEVA" -eq 1 ]; then
 
     echo "Creando contenido del diario..."
@@ -114,18 +115,19 @@ if [ "$INSTALACION_NUEVA" -eq 1 ]; then
     # Elimina las entradas y páginas de ejemplo.
     wp post delete 1 2 --force
 
-    # Crea las categorías del diario.
+    # Crea las categorías.
     wp term create category Noticias --slug=noticias
     wp term create category Recetas --slug=recetas
     wp term create category Productores --slug=productores
     wp term create category Trueques --slug=trueques
 
     # Obtiene los identificadores de las categorías.
-    NOTICIAS_ID=$(wp term get category noticias --field=term_id)
-    RECETAS_ID=$(wp term get category recetas --field=term_id)
-    PRODUCTORES_ID=$(wp term get category productores --field=term_id)
+    # Identificadores de las categorías recién creadas.
+        NOTICIAS_ID=2
+        RECETAS_ID=3
+        PRODUCTORES_ID=4
 
-    # Crea la página Quiénes somos.
+    # Crea y publica la página Quiénes somos.
     wp post create \
         --post_type=page \
         --post_title='Quiénes somos' \
